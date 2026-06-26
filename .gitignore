@@ -1,0 +1,13 @@
+# Compiled binary
+scheduler
+scheduler.exe
+*.o
+*.obj
+
+# Test outputs (generated)
+tests/output_*.txt
+/tmp/
+
+# Editor
+.vscode/
+*.swp

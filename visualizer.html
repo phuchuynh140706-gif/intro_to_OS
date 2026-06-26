@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Process Scheduling Visualizer</title>
+<style>
+  :root { --blue:#2E75B6; --bg:#f4f6fb; --ink:#1f2937; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; margin:0; background:var(--bg); color:var(--ink); }
+  header { background:var(--blue); color:#fff; padding:18px 28px; }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; opacity:.85; font-size:13px; }
+  .wrap { max-width:1100px; margin:0 auto; padding:24px; }
+  .panel { background:#fff; border-radius:12px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,.06); margin-bottom:20px; }
+  .row { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-end; }
+  .col { flex:1; min-width:220px; }
+  label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+  textarea { width:100%; height:120px; font-family:Consolas,monospace; font-size:14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px; resize:vertical; }
+  select, input[type=number] { padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; width:100%; }
+  button { background:var(--blue); color:#fff; border:none; padding:11px 22px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; }
+  button:hover { background:#245d92; }
+  button.ghost { background:#e2e8f0; color:var(--ink); }
+  .controls { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; font-size:13px; }
+  .swatch { width:16px; height:16px; border-radius:4px; }
+  .gantt-label { font-weight:700; font-size:14px; margin:16px 0 6px; }
+  .gantt { display:flex; flex-wrap:nowrap; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; }
+  .cellbox { min-width:34px; height:46px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-right:1px solid #fff; font-weight:700; color:#fff; font-size:14px; transition:opacity .15s; }
+  .tick { font-size:10px; color:#64748b; text-align:center; min-width:34px; }
+  .ticks { display:flex; flex-wrap:nowrap; overflow-x:auto; }
+  .idle { background:#e2e8f0 !important; color:#94a3b8 !important; }
+  .stats { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+  .stats th, .stats td { border:1px solid #e2e8f0; padding:8px 10px; text-align:center; }
+  .stats th { background:#eef4fb; }
+  .raw { font-family:Consolas,monospace; font-size:13px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0; white-space:pre; overflow-x:auto; margin-top:10px; }
+  .examples button { background:#e2e8f0; color:var(--ink); font-size:12px; padding:6px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙️ Process Scheduling Visualizer</h1>
+  <p>Đồ án Hệ Điều Hành — FCFS · RR · SJF · SRTN · Tài nguyên R (FCFS)</p>
+</header>
+<div class="wrap">
+  <div class="panel">
+    <div class="row">
+      <div class="col" style="flex:2">
+        <label>Dữ liệu process (dòng 1 = N; mỗi dòng: arrival cpu r cpu r ...)</label>
+        <textarea id="input">3
+0  5  3  4
+1  4
+2  3  3</textarea>
+        <div class="examples controls">
+          <button onclick="loadEx('3\n0  5  3  4\n1  4\n2  3  3')">VD đề bài 1</button>
+          <button onclick="loadEx('4\n0  5  3  4\n2  4\n5  3  3\n3  6  2  3  8  1')">VD đề bài 2</button>
+          <button onclick="loadEx('3\n0  4\n0  2\n0  6')">Chỉ CPU</button>
+        </div>
+      </div>
+      <div class="col">
+        <label>Thuật toán</label>
+        <select id="algo" onchange="toggleQ()">
+          <option value="fcfs">1 — FCFS</option>
+          <option value="rr">2 — Round Robin</option>
+          <option value="sjf">3 — SJF (non-preemptive)</option>
+          <option value="srtn" selected>4 — SRTN (preemptive)</option>
+        </select>
+        <div id="qbox" style="margin-top:12px; display:none">
+          <label>Quantum</label>
+          <input type="number" id="quantum" value="2" min="1">
+        </div>
+        <div class="controls">
+          <button onclick="run()">▶ Chạy mô phỏng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="result" style="display:none">
+    <div class="legend" id="legend"></div>
+    <div class="gantt-label">🖥️ CPU</div>
+    <div class="gantt" id="ganttCpu"></div>
+    <div class="ticks" id="ticksCpu"></div>
+    <div class="gantt-label">📦 Tài nguyên R</div>
+    <div class="gantt" id="ganttR"></div>
+    <div class="ticks" id="ticksR"></div>
+
+    <div class="gantt-label">📊 Thống kê</div>
+    <table class="stats" id="stats"></table>
+
+    <div class="gantt-label">📄 Output dạng file (.txt)</div>
+    <div class="raw" id="raw"></div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#2E75B6','#E07B39','#3C9A5F','#C0392B','#8E44AD','#16A085','#D4A017','#2980B9','#E84393','#636E72'];
+
+function loadEx(t){ document.getElementById('input').value = t; }
+function toggleQ(){ document.getElementById('qbox').style.display = document.getElementById('algo').value==='rr' ? 'block':'none'; }
+
+function parseInput(text){
+  const lines = text.trim().split('\n').map(l=>l.trim()).filter(l=>l.length);
+  const n = parseInt(lines[0]);
+  const procs = [];
+  for(let i=1;i<=n;i++){
+    const nums = lines[i].split(/\s+/).map(Number);
+    procs.push({ id:i, arrival:nums[0], bursts:nums.slice(1),
+                 cur:0, remaining:0, finished:false });
+  }
+  return procs;
+}
+
+// ---- Core simulation, port 1:1 từ code C ----
+function simulate(procsInput, algo, quantum){
+  const procs = procsInput.map(p=>({...p, bursts:[...p.bursts]}));
+  const n = procs.length;
+  let ready = [];
+  // resource state (FCFS queue)
+  let rq = [], rCur = -1, rRem = 0;
+  let cpu = -1, qc = 0, finished = 0, t = 0;
+  const ganttCpu = [], ganttR = [];
+  const MAX = 10000;
+
+  while(t < MAX){
+    // 1. CPU completion
+    if(cpu !== -1 && procs[cpu].remaining === 0){
+      procs[cpu].cur++;
+      if(procs[cpu].cur < procs[cpu].bursts.length){ rq.push(cpu); }
+      else { procs[cpu].finished = true; finished++; }
+      cpu = -1; qc = 0;
+    }
+    // 2. R completion
+    let fromR = -1;
+    if(rCur !== -1 && rRem === 0){ fromR = rCur; rCur = -1; }
+    if(fromR !== -1){
+      procs[fromR].cur++;
+      if(procs[fromR].cur < procs[fromR].bursts.length){
+        procs[fromR].remaining = procs[fromR].bursts[procs[fromR].cur];
+      } else { procs[fromR].finished = true; finished++; fromR = -1; }
+    }
+    // 3. done?
+    if(finished === n) break;
+    // 4. new arrivals
+    for(let i=0;i<n;i++){
+      if(procs[i].arrival === t && !procs[i].finished){
+        procs[i].cur = 0; procs[i].remaining = procs[i].bursts[0];
+        ready.push(i);
+      }
+    }
+    // 5. returning from R
+    if(fromR !== -1) ready.push(fromR);
+
+    // 6. SELECT — khác nhau theo thuật toán
+    if(algo === 'fcfs' || algo === 'rr'){
+      if(algo === 'rr' && cpu !== -1 && qc === quantum){ ready.push(cpu); cpu=-1; qc=0; }
+      if(cpu === -1 && ready.length){ cpu = ready.shift(); qc = 0; }
+    } else if(algo === 'sjf'){
+      if(cpu === -1 && ready.length){
+        let best = 0;
+        for(let i=1;i<ready.length;i++){
+          const a=procs[ready[i]], b=procs[ready[best]];
+          if(a.remaining<b.remaining || (a.remaining===b.remaining && (a.arrival<b.arrival || (a.arrival===b.arrival && a.id<b.id)))) best=i;
+        }
+        cpu = ready.splice(best,1)[0];
+      }
+    } else if(algo === 'srtn'){
+      let best=-1, br=MAX+1;
+      for(let i=0;i<ready.length;i++) if(procs[ready[i]].remaining<br){ br=procs[ready[i]].remaining; best=i; }
+      if(best!==-1){
+        if(cpu===-1){ cpu=ready.splice(best,1)[0]; }
+        else if(procs[ready[best]].remaining < procs[cpu].remaining){ ready.push(cpu); cpu=ready.splice(best,1)[0]; }
+      }
+    }
+    // 7. resource start next (FCFS)
+    if(rCur===-1 && rq.length){ rCur = rq.shift(); rRem = procs[rCur].bursts[procs[rCur].cur]; }
+
+    // 8. record + tick
+    ganttCpu.push(cpu!==-1 ? procs[cpu].id : 0);
+    ganttR.push(rCur!==-1 ? procs[rCur].id : 0);
+    if(cpu!==-1){ procs[cpu].remaining--; qc++; }
+    if(rCur!==-1){ rRem--; }
+    t++;
+  }
+  // trim trailing idle
+  let cpuLen=0,rLen=0;
+  for(let i=0;i<t;i++){ if(ganttCpu[i]) cpuLen=i+1; if(ganttR[i]) rLen=i+1; }
+  return { cpu:ganttCpu.slice(0,cpuLen), r:ganttR.slice(0,rLen), total:t, procs };
+}
+
+function computeStats(procsInput, ganttCpu){
+  // completion = last tick (1-indexed) each id appears on CPU
+  const n = procsInput.length;
+  const stats = [];
+  for(const p of procsInput){
+    let last=-1;
+    for(let i=0;i<ganttCpu.length;i++) if(ganttCpu[i]===p.id) last=i;
+    const completion = last+1;
+    const service = p.bursts.filter((_,idx)=>idx%2===0).reduce((a,b)=>a+b,0)
+                  + p.bursts.filter((_,idx)=>idx%2===1).reduce((a,b)=>a+b,0);
+    const turnaround = completion - p.arrival;
+    const waiting = turnaround - service;
+    stats.push({ id:p.id, arrival:p.arrival, completion, turnaround, waiting });
+  }
+  return stats;
+}
+
+function run(){
+  const algo = document.getElementById('algo').value;
+  const quantum = parseInt(document.getElementById('quantum').value)||2;
+  let procs;
+  try { procs = parseInput(document.getElementById('input').value); }
+  catch(e){ alert('Input không hợp lệ!'); return; }
+
+  const res = simulate(procs, algo, quantum);
+  document.getElementById('result').style.display='block';
+
+  // legend
+  const leg = document.getElementById('legend'); leg.innerHTML='';
+  procs.forEach(p=>{ leg.innerHTML += `<span><span class="swatch" style="background:${COLORS[(p.id-1)%COLORS.length]}"></span>P${p.id}</span>`; });
+  leg.innerHTML += `<span><span class="swatch idle" style="background:#e2e8f0"></span>Idle</span>`;
+
+  drawGantt('ganttCpu','ticksCpu',res.cpu);
+  drawGantt('ganttR','ticksR',res.r);
+
+  // stats
+  const st = computeStats(procs, res.cpu);
+  let html = '<tr><th>Process</th><th>Arrival</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr>';
+  let sumT=0,sumW=0;
+  st.forEach(s=>{ html+=`<tr><td>P${s.id}</td><td>${s.arrival}</td><td>${s.completion}</td><td>${s.turnaround}</td><td>${s.waiting}</td></tr>`; sumT+=s.turnaround; sumW+=s.waiting; });
+  html+=`<tr><th colspan="3">Trung bình</th><th>${(sumT/st.length).toFixed(2)}</th><th>${(sumW/st.length).toFixed(2)}</th></tr>`;
+  document.getElementById('stats').innerHTML = html;
+
+  // raw
+  const fmt = arr => arr.map(x=>x===0?'_':x).join(' ');
+  document.getElementById('raw').textContent = fmt(res.cpu) + '\n' + fmt(res.r);
+}
+
+function drawGantt(ganttId, ticksId, arr){
+  const g = document.getElementById(ganttId); g.innerHTML='';
+  const tk = document.getElementById(ticksId); tk.innerHTML='';
+  arr.forEach((v,i)=>{
+    const d = document.createElement('div');
+    d.className = 'cellbox' + (v===0?' idle':'');
+    d.style.background = v===0 ? '#e2e8f0' : COLORS[(v-1)%COLORS.length];
+    d.textContent = v===0 ? '·' : 'P'+v;
+    d.style.opacity = 0;
+    g.appendChild(d);
+    setTimeout(()=>{ d.style.opacity = 1; }, i*40);
+    const tt = document.createElement('div'); tt.className='tick'; tt.textContent=i; tk.appendChild(tt);
+  });
+  const end = document.createElement('div'); end.className='tick'; end.textContent=arr.length; tk.appendChild(end);
+}
+
+toggleQ();
+run();
+</script>
+</body>
+</html>
