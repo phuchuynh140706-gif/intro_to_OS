@@ -65,13 +65,6 @@ void sjf_schedule(struct Process procs[], int n, int quantum,
             for (int i = 1; i < ready_count; i++) {
                 if (procs[ready[i]].remaining < procs[ready[best]].remaining) {
                     best = i;
-                } else if (procs[ready[i]].remaining == procs[ready[best]].remaining) {
-                    /* Tie-break: earlier arrival, then lower id */
-                    if (procs[ready[i]].arrival_time < procs[ready[best]].arrival_time ||
-                        (procs[ready[i]].arrival_time == procs[ready[best]].arrival_time &&
-                         procs[ready[i]].id < procs[ready[best]].id)) {
-                        best = i;
-                    }
                 }
             }
             cpu_current = ready[best];

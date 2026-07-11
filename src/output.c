@@ -24,7 +24,7 @@ int output_write(const char *filename, int gantt_cpu[], int cpu_len, int gantt_r
         else
             fprintf(fp, "%d", gantt_r[i]);
     }
-    if (r_len > 0) fprintf(fp, "\n");
+    fprintf(fp, "\n");
 
     fclose(fp);
     return 0;

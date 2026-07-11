@@ -161,7 +161,7 @@ function simulate(procsInput, algo, quantum){
         let best = 0;
         for(let i=1;i<ready.length;i++){
           const a=procs[ready[i]], b=procs[ready[best]];
-          if(a.remaining<b.remaining || (a.remaining===b.remaining && (a.arrival<b.arrival || (a.arrival===b.arrival && a.id<b.id)))) best=i;
+          if(a.remaining < b.remaining) best=i;
         }
         cpu = ready.splice(best,1)[0];
       }

@@ -1,4 +1,4 @@
-/* STUB - To be implemented by Tran Quang Son */
+/* FCFS - Implemented by Tran Quang Son */
 #include "fcfs.h"
 #include "resource.h"
 
